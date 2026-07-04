@@ -1,0 +1,6 @@
+{
+  "/auth": { "target": "http://localhost:8080", "secure": false },
+  "/polizas": { "target": "http://localhost:8080", "secure": false },
+  "/riesgos": { "target": "http://localhost:8080", "secure": false },
+  "/core-mock": { "target": "http://localhost:8080", "secure": false }
+}

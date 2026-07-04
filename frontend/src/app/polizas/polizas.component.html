@@ -1,0 +1,205 @@
+<main class="contenedor">
+
+  <section class="barra-filtros tarjeta">
+    <div class="filtro">
+      <label for="filtroTipo">Tipo</label>
+      <select id="filtroTipo" [(ngModel)]="filtroTipo" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        <option value="INDIVIDUAL">Individual</option>
+        <option value="COLECTIVA">Colectiva</option>
+      </select>
+    </div>
+    <div class="filtro">
+      <label for="filtroEstado">Estado</label>
+      <select id="filtroEstado" [(ngModel)]="filtroEstado" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        <option value="ACTIVA">Activa</option>
+        <option value="RENOVADA">Renovada</option>
+        <option value="CANCELADA">Cancelada</option>
+      </select>
+    </div>
+    <div class="resumen">
+      {{ polizas().length }} póliza{{ polizas().length === 1 ? '' : 's' }}
+      @if (!auth.esAdmin()) {
+        <span class="nota-rol">· modo solo lectura</span>
+      }
+    </div>
+    @if (auth.esAdmin()) {
+      <button class="btn btn-primario" (click)="abrirCrear()">+ Nueva póliza</button>
+    }
+  </section>
+
+  <section class="tarjeta tabla-envoltura">
+    @if (cargando()) {
+      <div class="estado-vacio">Cargando pólizas…</div>
+    } @else if (polizas().length === 0) {
+      <div class="estado-vacio">No hay pólizas para los filtros seleccionados.</div>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>Póliza</th>
+            <th>Estado</th>
+            <th>Tomador</th>
+            <th>Vigencia</th>
+            <th class="num">Canon / Prima</th>
+            <th class="acciones">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of polizas(); track p.id) {
+            <tr [class.fila-cancelada]="p.estado === 'CANCELADA'">
+              <td class="celda-apilada">
+                <strong>{{ p.numeroPoliza }}</strong>
+                <span class="celda-secundaria">{{ p.tipo === 'INDIVIDUAL' ? 'Individual' : 'Colectiva' }}</span>
+              </td>
+              <td><span class="badge" [class]="'badge badge-' + p.estado">{{ p.estado }}</span></td>
+              <td class="celda-tomador">{{ p.tomador }}</td>
+              <td class="vigencia celda-apilada">
+                <span>{{ p.fechaInicio | date:'dd/MM/yyyy' }}</span>
+                <span>→ {{ p.fechaFin | date:'dd/MM/yyyy' }}</span>
+              </td>
+              <td class="num celda-apilada celda-dinero">
+                <strong>{{ p.canonMensual | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+                <span class="celda-secundaria">Prima: {{ p.prima | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+              </td>
+              <td class="acciones">
+                <button class="btn btn-fantasma btn-sm" (click)="toggleRiesgos(p)">
+                  {{ polizaExpandida()?.id === p.id ? 'Ocultar' : 'Riesgos (' + p.cantidadRiesgos + ')' }}
+                </button>
+                @if (auth.esAdmin()) {
+                  <button class="btn btn-primario btn-sm" [disabled]="p.estado === 'CANCELADA'" (click)="abrirRenovar(p)">
+                    Renovar
+                  </button>
+                  <button class="btn btn-peligro btn-sm" [disabled]="p.estado === 'CANCELADA'" (click)="pedirCancelarPoliza(p)">
+                    Cancelar
+                  </button>
+                }
+              </td>
+            </tr>
+
+            @if (polizaExpandida()?.id === p.id) {
+              <tr class="fila-detalle">
+                <td colspan="6">
+                  <div class="panel-riesgos">
+                    <div class="panel-riesgos-encabezado">
+                      <h3>Riesgos de {{ p.numeroPoliza }}</h3>
+                      @if (auth.esAdmin() && p.tipo === 'COLECTIVA' && p.estado !== 'CANCELADA') {
+                        <button class="btn btn-primario btn-sm" (click)="mostrarFormRiesgo = !mostrarFormRiesgo">
+                          {{ mostrarFormRiesgo ? 'Cerrar formulario' : '+ Agregar riesgo' }}
+                        </button>
+                      }
+                    </div>
+
+                    @if (mostrarFormRiesgo) {
+                      <form class="form-riesgo" [formGroup]="formRiesgo" (ngSubmit)="agregarRiesgo()">
+                        <input type="text" formControlName="direccionInmueble" placeholder="Dirección del inmueble">
+                        <input type="text" formControlName="arrendatario" placeholder="Arrendatario">
+                        <button class="btn btn-primario btn-sm" type="submit" [disabled]="formRiesgo.invalid">Guardar</button>
+                      </form>
+                    }
+
+                    @if (riesgos().length === 0) {
+                      <div class="estado-vacio">Esta póliza no tiene riesgos.</div>
+                    } @else {
+                      <ul class="lista-riesgos">
+                        @for (r of riesgos(); track r.id) {
+                          <li>
+                            <span class="badge" [class]="'badge badge-' + r.estado">{{ r.estado }}</span>
+                            <span class="riesgo-inmueble">{{ r.direccionInmueble }}</span>
+                            <span class="riesgo-arrendatario">{{ r.arrendatario }}</span>
+                            @if (auth.esAdmin() && r.estado === 'ACTIVO') {
+                              <button class="btn btn-peligro btn-sm" (click)="pedirCancelarRiesgo(r)">Cancelar</button>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+</main>
+
+@if (modalCrear()) {
+  <div class="modal-fondo" (click)="modalCrear.set(false)">
+    <div class="modal tarjeta" (click)="$event.stopPropagation()">
+      <h3>Nueva póliza</h3>
+      <form class="form-poliza" [formGroup]="formPoliza" (ngSubmit)="crearPoliza()">
+        <label for="tipoPoliza">Tipo</label>
+        <select id="tipoPoliza" formControlName="tipo">
+          <option value="INDIVIDUAL">Individual</option>
+          <option value="COLECTIVA">Colectiva</option>
+        </select>
+
+        <label for="tomador">Tomador {{ esIndividual ? '(el arrendatario)' : '(inmobiliaria / administradora)' }}</label>
+        <input id="tomador" type="text" formControlName="tomador"
+               [placeholder]="esIndividual ? 'Juan Pérez' : 'Inmobiliaria Los Andes'">
+
+        @if (esIndividual) {
+          <label for="direccion">Dirección del inmueble (su único riesgo)</label>
+          <input id="direccion" type="text" formControlName="direccionInmueble" placeholder="Calle 10 # 5-23, Bogotá">
+        }
+
+        <div class="fila-doble">
+          <div>
+            <label for="fechaInicio">Fecha de inicio</label>
+            <input id="fechaInicio" type="date" formControlName="fechaInicio">
+          </div>
+          <div>
+            <label for="vigencia">Vigencia (meses)</label>
+            <input id="vigencia" type="number" formControlName="vigenciaMeses" min="1" max="120">
+          </div>
+        </div>
+
+        <label for="canon">Canon mensual (COP)</label>
+        <input id="canon" type="number" formControlName="canonMensual" min="1" placeholder="1000000">
+
+        <p class="prima-preview">
+          Prima calculada (canon × meses): <strong>{{ primaEstimada | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+        </p>
+
+        <div class="modal-acciones">
+          <button type="button" class="btn btn-fantasma" (click)="modalCrear.set(false)">Volver</button>
+          <button type="submit" class="btn btn-primario" [disabled]="formPoliza.invalid">Crear póliza</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (polizaARenovar(); as poliza) {
+  <div class="modal-fondo" (click)="polizaARenovar.set(null)">
+    <div class="modal tarjeta" (click)="$event.stopPropagation()">
+      <h3>Renovar póliza {{ poliza.numeroPoliza }}</h3>
+      <p>
+        Se incrementarán el canon y la prima según el IPC y la vigencia se
+        extenderá {{ poliza.vigenciaMeses }} meses.
+      </p>
+      <label for="ipc">IPC (%) — opcional</label>
+      <input id="ipc" type="text" inputmode="decimal" [(ngModel)]="ipcInput" placeholder="Vacío = IPC por defecto (5,2%)">
+      <div class="modal-acciones">
+        <button class="btn btn-fantasma" (click)="polizaARenovar.set(null)">Volver</button>
+        <button class="btn btn-primario" (click)="confirmarRenovar()">Renovar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (confirmacion(); as confirmar) {
+  <div class="modal-fondo" (click)="cerrarConfirmacion()">
+    <div class="modal tarjeta" (click)="$event.stopPropagation()">
+      <h3>Confirmar</h3>
+      <p>{{ confirmar.mensaje }}</p>
+      <div class="modal-acciones">
+        <button class="btn btn-fantasma" (click)="cerrarConfirmacion()">Volver</button>
+        <button class="btn btn-peligro" (click)="confirmar.accion()">Sí, cancelar</button>
+      </div>
+    </div>
+  </div>
+}
