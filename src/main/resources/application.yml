@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: polizas-api
+
+  datasource:
+    url: jdbc:h2:mem:polizasdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    # el esquema lo genera Hibernate y luego corre data.sql con la semilla
+    defer-datasource-initialization: true
+    open-in-view: false
+
+  sql:
+    init:
+      mode: embedded
+      encoding: UTF-8
+
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: 8080
+
+app:
+  # header x-api-key exigido en /polizas/** y /riesgos/**
+  api-key: "123456"
+  jwt:
+    # Solo para la prueba: en producción el secreto va en una variable de
+    # entorno o en un gestor de secretos (Vault, AWS Secrets Manager, etc.)
+    secret: "CbRXgS9flKRrVJIL2YX0UQk75lYrpcydVwrbWnoyiMIrVX8jWZu9GnrQHY8+UXpC"
+    expiracion-segundos: 3600
+  # IPC (%) aplicado en la renovación cuando el cliente no envía uno explícito
+  ipc-por-defecto: 5.2
+  # URL del "servicio agnóstico de edición" que actualiza el CORE (aquí, el mock local)
+  core-url: http://localhost:8080/core-mock/evento
+
+logging:
+  level:
+    com.prueba.polizas: INFO
