@@ -1,0 +1,151 @@
+### Archivo de peticiones para probar la API (VS Code REST Client / IntelliJ)
+### Flujo: ejecuta primero el login (0); el token se captura automáticamente
+### en la variable {{token}} para el resto de peticiones.
+@host = http://localhost:8080
+@apiKey = 123456
+
+### 0. Login (usuarios demo: admin/admin123 gestión completa, consulta/consulta123 solo lectura)
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+###
+@token = {{login.response.body.$.token}}
+
+### 0b. Usuario del token vigente
+GET {{host}}/auth/me
+Authorization: Bearer {{token}}
+
+### 1. Listar todas las pólizas
+GET {{host}}/polizas
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 1c. Crear una póliza individual (nace con su único riesgo; prima = canon x meses)
+POST {{host}}/polizas
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "INDIVIDUAL",
+  "tomador": "Laura Peña",
+  "fechaInicio": "2026-08-01",
+  "vigenciaMeses": 12,
+  "canonMensual": 1500000,
+  "direccionInmueble": "Calle 50 # 10-20, Bogotá"
+}
+
+### 1d. Crear una póliza colectiva (los riesgos se agregan después)
+POST {{host}}/polizas
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "COLECTIVA",
+  "tomador": "Inmobiliaria Nueva",
+  "fechaInicio": "2026-09-01",
+  "vigenciaMeses": 6,
+  "canonMensual": 3000000
+}
+
+### 1b. Listar pólizas filtrando por tipo y estado
+GET {{host}}/polizas?tipo=COLECTIVA&estado=ACTIVA
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 2. Listar los riesgos de una póliza
+GET {{host}}/polizas/2/riesgos
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 3. Renovar una póliza con IPC explícito
+POST {{host}}/polizas/1/renovar
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "ipcPorcentaje": 5.2
+}
+
+### 3b. Renovar una póliza usando el IPC por defecto (sin cuerpo)
+POST {{host}}/polizas/4/renovar
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 4. Cancelar una póliza (cancela también sus riesgos)
+POST {{host}}/polizas/2/cancelar
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 5. Agregar un riesgo a una póliza colectiva (201)
+POST {{host}}/polizas/2/riesgos
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "direccionInmueble": "Transversal 23 # 95-10 Apto 804, Bogotá",
+  "arrendatario": "Sandra Cárdenas"
+}
+
+### 5b. Intentar agregar un riesgo a una póliza individual (409)
+POST {{host}}/polizas/1/riesgos
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "direccionInmueble": "Calle 45 # 13-25, Bogotá",
+  "arrendatario": "Luis Rojas"
+}
+
+### 6. Cancelar un riesgo puntual
+POST {{host}}/riesgos/3/cancelar
+x-api-key: {{apiKey}}
+Authorization: Bearer {{token}}
+
+### 7. Mock del CORE (registra el evento en logs; abierto, simula sistema externo)
+POST {{host}}/core-mock/evento
+Content-Type: application/json
+
+{
+  "evento": "ACTUALIZACION",
+  "polizaId": 555
+}
+
+### 8. Petición sin token ni API key (401)
+GET {{host}}/polizas
+
+### 9. Login como usuario de solo lectura
+# @name loginConsulta
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "consulta",
+  "password": "consulta123"
+}
+
+###
+@tokenConsulta = {{loginConsulta.response.body.$.token}}
+
+### 9b. El usuario CONSULTA puede listar (200)...
+GET {{host}}/polizas
+x-api-key: {{apiKey}}
+Authorization: Bearer {{tokenConsulta}}
+
+### 9c. ...pero no puede renovar (403)
+POST {{host}}/polizas/1/renovar
+x-api-key: {{apiKey}}
+Authorization: Bearer {{tokenConsulta}}
+
+### 10. Health check
+GET {{host}}/actuator/health
