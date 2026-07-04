@@ -1,0 +1,22 @@
+# Ejecuta toda la aplicación (front Angular + API) sin instalar
+# Java, Maven ni Node:
+#
+#   ./start.sh (macOS/Linux)  |  start.bat (Windows)  |  docker compose up --build
+#
+# Aplicación en http://localhost:8080 (usuarios: admin/admin123, consulta/consulta123)
+services:
+  polizas:
+    build: .
+    image: polizas-api:1.0.0
+    container_name: polizas-api
+    ports:
+      # Puerto del host configurable por si el 8080 está ocupado:
+      #   POLIZAS_PORT=8081 docker compose up
+      - "${POLIZAS_PORT:-8080}:8080"
+    # La configuración sensible se puede sobreescribir por entorno sin tocar
+    # el código (Spring relaxed binding). Valores demo de la prueba:
+    environment:
+      APP_API_KEY: "123456"
+      APP_JWT_SECRET: "CbRXgS9flKRrVJIL2YX0UQk75lYrpcydVwrbWnoyiMIrVX8jWZu9GnrQHY8+UXpC"
+      APP_IPC_POR_DEFECTO: "5.2"
+    restart: unless-stopped
